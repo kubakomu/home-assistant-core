@@ -30,6 +30,8 @@ from . import (
     CEILING_LIGHT_SERVICE_INFO,
     FLOOR_LAMP_SERVICE_INFO,
     PERMANENT_OUTDOOR_LIGHT_SERVICE_INFO,
+    RGBIC_NEON_ROPE_LIGHT_SERVICE_INFO,
+    RGBIC_NEON_WIRE_ROPE_LIGHT_SERVICE_INFO,
     RGBICWW_FLOOR_LAMP_SERVICE_INFO,
     RGBICWW_STRIP_LIGHT_SERVICE_INFO,
     STRIP_LIGHT_3_SERVICE_INFO,
@@ -410,6 +412,51 @@ async def test_floor_lamp_services(
 
     with patch.multiple(
         f"homeassistant.components.switchbot.light.switchbot.{dev_cls}",
+        **{mock_method: mocked_instance},
+        update=AsyncMock(return_value=None),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        await hass.services.async_call(
+            LIGHT_DOMAIN,
+            service,
+            {**service_data, ATTR_ENTITY_ID: entity_id},
+            blocking=True,
+        )
+
+        mocked_instance.assert_awaited_once_with(*expected_args)
+
+
+@pytest.mark.parametrize(
+    ("sensor_type", "service_info"),
+    [
+        ("rgbic_neon_rope_light", RGBIC_NEON_ROPE_LIGHT_SERVICE_INFO),
+        ("rgbic_neon_wire_rope_light", RGBIC_NEON_WIRE_ROPE_LIGHT_SERVICE_INFO),
+    ],
+)
+@pytest.mark.parametrize(*STRIP_LIGHT_PARAMETERS)
+async def test_rgbic_neon_light_services(
+    hass: HomeAssistant,
+    mock_entry_encrypted_factory: Callable[[str], MockConfigEntry],
+    sensor_type: str,
+    service_info: BluetoothServiceInfoBleak,
+    service: str,
+    service_data: dict,
+    mock_method: str,
+    expected_args: Any,
+) -> None:
+    """Test all SwitchBot RGBIC neon light services."""
+    inject_bluetooth_service_info(hass, service_info)
+
+    entry = mock_entry_encrypted_factory(sensor_type=sensor_type)
+    entry.add_to_hass(hass)
+    entity_id = "light.test_name"
+
+    mocked_instance = AsyncMock(return_value=True)
+
+    with patch.multiple(
+        "homeassistant.components.switchbot.light.switchbot.SwitchbotRgbicNeonLight",
         **{mock_method: mocked_instance},
         update=AsyncMock(return_value=None),
     ):
